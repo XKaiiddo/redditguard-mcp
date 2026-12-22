@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="0.55" stop-color="#141b34"/>
+      <stop offset="1" stop-color="#2a1208"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff4500"/>
+      <stop offset="1" stop-color="#ffb347"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.82" cy="0.35" r="0.55">
+      <stop offset="0" stop-color="#ff4500" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ff4500" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="400" fill="url(#bg)"/>
+  <rect width="1280" height="400" fill="url(#glow)"/>
+  <g stroke="#ffffff" stroke-opacity="0.05">
+    <path d="M0 100 H1280 M0 200 H1280 M0 300 H1280 M320 0 V400 M640 0 V400 M960 0 V400"/>
+  </g>
+  <!-- shield -->
+  <g transform="translate(1010,78)">
+    <path d="M90 0 L180 34 V112 C180 178 142 222 90 246 C38 222 0 178 0 112 V34 Z"
+          fill="#171f3d" stroke="url(#accent)" stroke-width="5"/>
+    <path d="M52 122 L82 152 L132 88" fill="none" stroke="#ffb347" stroke-width="13"
+          stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="90" cy="66" r="17" fill="#ff4500"/>
+    <circle cx="83" cy="61" r="4" fill="#fff"/><circle cx="97" cy="61" r="4" fill="#fff"/>
+  </g>
+  <text x="72" y="128" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="600"
+        letter-spacing="6" fill="#ffb347">MODEL CONTEXT PROTOCOL</text>
+  <text x="68" y="212" font-family="Segoe UI, Arial, sans-serif" font-size="88" font-weight="800" fill="#ffffff">Reddit<tspan fill="url(#accent)">Guard</tspan> MCP</text>
+  <text x="72" y="272" font-family="Segoe UI, Arial, sans-serif" font-size="31" fill="#c7cee6">Research Reddit. Check the rules. Preview every post.</text>
+  <text x="72" y="314" font-family="Segoe UI, Arial, sans-serif" font-size="31" fill="#c7cee6">Post only after the user says yes.</text>
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">
+    <rect x="72" y="338" width="168" height="38" rx="19" fill="#ff4500"/>
+    <text x="96" y="363" fill="#ffffff">47 TOOLS</text>
+    <rect x="256" y="338" width="232" height="38" rx="19" fill="#232c52"/>
+    <text x="282" y="363" fill="#dbe2ff">ZERO DEPENDENCIES</text>
+    <rect x="504" y="338" width="208" height="38" rx="19" fill="#232c52"/>
+    <text x="532" y="363" fill="#dbe2ff">CONFIRM GATE</text>
+  </g>
+</svg>

@@ -19,7 +19,7 @@ import time
 import urllib.parse
 import urllib.request
 
-VERSION = "2.0.0"
+VERSION = "3.0.0"
 UA = os.environ.get("REDDIT_USER_AGENT") or "redditguard-mcp/1.0 by XKaiiddo"
 _token = {"value": None, "expires": 0}
 
@@ -420,6 +420,175 @@ def t_research_subreddit(a):
     return out
 
 
+# ---------------- advanced tools (v3) ----------------
+
+def t_search_comments(a):
+    limit = int(a.get("limit", 25))
+    resp = api("/search", {"q": a["query"], "type": "comment", "limit": limit,
+                           "sort": a.get("sort", "relevance"), "t": a.get("time", "all")})
+    return _listing(resp, limit)
+
+
+def t_get_trending(a):
+    limit = int(a.get("limit", 25))
+    return _listing(api("/r/popular/hot", {"limit": limit}), limit)
+
+
+def t_get_moderators(a):
+    resp = api(f"/r/{a['subreddit']}/about/moderators")
+    return [{"name": c["data"].get("name"), "permissions": c["data"].get("mod_permissions")}
+            for c in resp.get("data", {}).get("children", [])]
+
+
+def t_get_user_trophies(a):
+    resp = api(f"/api/v1/user/{a['username']}/trophies")
+    return [{"name": t["data"].get("name"), "description": t["data"].get("description")}
+            for t in resp.get("data", {}).get("trophies", [])]
+
+
+def t_get_karma_breakdown(a):
+    _need_write()
+    resp = api("/api/v1/me/karma")
+    return resp.get("data", resp)
+
+
+def t_get_saved(a):
+    _need_write()
+    limit = int(a.get("limit", 25))
+    return _listing(api(f"/user/{_creds()[2]}/saved", {"limit": limit}), limit)
+
+
+def t_get_my_posts(a):
+    _need_write()
+    return t_get_user_posts({"username": _creds()[2], "limit": int(a.get("limit", 25)),
+                             "sort": a.get("sort", "new")})
+
+
+def t_get_my_comments(a):
+    _need_write()
+    return t_get_user_comments({"username": _creds()[2], "limit": int(a.get("limit", 25)),
+                                "sort": a.get("sort", "new")})
+
+
+def t_get_duplicates(a):
+    limit = int(a.get("limit", 25))
+    return _listing(api(f"/duplicates/{a['post_id']}", {"limit": limit}), limit)
+
+
+def t_get_comment_thread(a):
+    resp = api(f"/comments/{a['post_id']}/_/{a['comment_id']}",
+               {"limit": int(a.get("limit", 50)), "depth": int(a.get("depth", 5))})
+    return {"post": (_listing(resp[0], 1) or [None])[0] if resp else None,
+            "thread": _listing(resp[1], int(a.get("limit", 50))) if len(resp) > 1 else []}
+
+
+def t_report(a):
+    _need_write()
+    if not a.get("user_confirmed"):
+        raise RuntimeError("Reports only on explicit user instruction (user_confirmed=true).")
+    api("/api/report", data={"thing_id": a["thing_id"], "reason": a["reason"]})
+    return {"ok": True}
+
+
+def t_block_user(a):
+    _need_write()
+    if not a.get("user_confirmed"):
+        raise RuntimeError("Block/unblock only on explicit user instruction (user_confirmed=true).")
+    if a.get("block", True):
+        api("/api/block_user", data={"name": a["username"]})
+    else:
+        api("/api/unfriend", data={"type": "enemy", "name": a["username"],
+                                   "container": f"t2_{a['username']}"})
+    return {"ok": True}
+
+
+def t_set_post_flair(a):
+    _need_write()
+    if not a.get("user_confirmed"):
+        raise RuntimeError("Flair change only after user confirms (user_confirmed=true).")
+    api(f"/r/{a['subreddit']}/api/selectflair",
+        data={"link": a["thing_id"], "flair_template_id": a["flair_id"],
+              "text": a.get("flair_text", "")})
+    return {"ok": True}
+
+
+def t_get_modqueue(a):
+    _need_write()
+    limit = int(a.get("limit", 25))
+    return _listing(api(f"/r/{a['subreddit']}/about/modqueue", {"limit": limit}), limit)
+
+
+def t_mod_action(a):
+    _need_write()
+    if not a.get("user_confirmed"):
+        raise RuntimeError("Moderator actions only on explicit user instruction (user_confirmed=true).")
+    action = a["action"]
+    routes = {"approve": "/api/approve", "remove": "/api/remove", "spam": "/api/remove",
+              "lock": "/api/lock", "unlock": "/api/unlock", "sticky": "/api/set_subreddit_sticky",
+              "nsfw": "/api/marknsfw", "spoiler": "/api/spoiler"}
+    if action not in routes:
+        raise RuntimeError(f"action must be one of: {', '.join(routes)}")
+    data = {"id": a["thing_id"]}
+    if action == "spam":
+        data["spam"] = True
+    if action == "sticky":
+        data["state"] = True
+    api(routes[action], data=data)
+    return {"ok": True, "action": action}
+
+
+def t_crosspost(a):
+    _need_write()
+    if not a.get("user_confirmed"):
+        raise RuntimeError("Crosspost only after user confirms (user_confirmed=true). "
+                           "Check target community rules first with preview_post.")
+    _rate_guard("crosspost")
+    resp = api("/api/submit", data={"sr": a["subreddit"], "kind": "crosspost",
+                                    "crosspost_fullname": a["thing_id"],
+                                    "title": a["title"], "api_type": "json"})
+    errs = resp.get("json", {}).get("errors", [])
+    if errs:
+        raise RuntimeError(f"Reddit rejected crosspost: {errs}")
+    d = resp.get("json", {}).get("data", {})
+    return {"id": d.get("id"), "url": d.get("url")}
+
+
+def t_get_live_thread(a):
+    d = api(f"/live/{a['thread_id']}/about").get("data", {})
+    return {k: d.get(k) for k in ("title", "description", "state", "viewer_count", "created_utc")}
+
+
+def t_analyze_account_health(a):
+    """Account health report: age, karma, posting pace, ban-risk advice."""
+    prof = t_get_user_profile(a)
+    created = prof.get("created_utc") or 0
+    age_days = int((time.time() - created) / 86400) if created else None
+    karma = prof.get("total_karma") or 0
+    if karma < 50 or (age_days is not None and age_days < 30):
+        level, advice = "Fragile", "Comments only. No links, no promo posts. Help people, build real karma."
+    elif karma < 500:
+        level, advice = "Growing", "One value post per community per month max. Always preview + rules check."
+    else:
+        level, advice = "Established", "Normal posting with preview + rules check. Still no spam, ever."
+    return {"username": prof.get("name"), "account_age_days": age_days, "total_karma": karma,
+            "link_karma": prof.get("link_karma"), "comment_karma": prof.get("comment_karma"),
+            "health": level, "advice": advice}
+
+
+def t_best_time_to_post(a):
+    """Estimate best posting hours from top posts of a community (UTC)."""
+    posts = t_get_posts({"subreddit": a["subreddit"], "sort": "top", "time": "month", "limit": 100})
+    hours = {}
+    for post in posts:
+        ts = post.get("created_utc")
+        if ts:
+            h = time.gmtime(ts).tm_hour
+            hours[h] = hours.get(h, 0) + (post.get("score") or 1)
+    ranked = sorted(hours.items(), key=lambda x: -x[1])[:5]
+    return {"subreddit": a["subreddit"], "best_hours_utc": [h for h, _ in ranked],
+            "note": "Based on score-weighted top posts of the last month. Times are UTC."}
+
+
 TOOLS = [
     ("search_posts", "Search posts (optionally inside one subreddit)", t_search_posts,
      {"query": "string", "subreddit": "string?", "sort": "relevance|hot|top|new|comments",
@@ -481,6 +650,39 @@ TOOLS = [
      {"subreddit": "string", "subscribe": "bool"}, ["subreddit"]),
     ("send_message", "Send a private message", t_send_message,
      {"to": "string", "subject": "string", "text": "string"}, ["to", "subject", "text"]),
+    ("search_comments", "Search comments across Reddit", t_search_comments,
+     {"query": "string", "sort": "relevance|top|new", "time": "day|week|month|year|all", "limit": "int"}, ["query"]),
+    ("get_trending", "Trending posts on Reddit right now (r/popular)", t_get_trending, {"limit": "int"}, []),
+    ("get_moderators", "Moderator list of a community", t_get_moderators, {"subreddit": "string"}, ["subreddit"]),
+    ("get_user_trophies", "A user's trophies/awards", t_get_user_trophies, {"username": "string"}, ["username"]),
+    ("get_karma_breakdown", "Your karma by community", t_get_karma_breakdown, {}, []),
+    ("get_saved", "Your saved posts/comments", t_get_saved, {"limit": "int"}, []),
+    ("get_my_posts", "Your own posts", t_get_my_posts, {"sort": "new|hot|top", "limit": "int"}, []),
+    ("get_my_comments", "Your own comments", t_get_my_comments, {"sort": "new|hot|top", "limit": "int"}, []),
+    ("get_duplicates", "Duplicate posts of the same link (check before reposting)", t_get_duplicates,
+     {"post_id": "string", "limit": "int"}, ["post_id"]),
+    ("get_comment_thread", "One comment thread with replies", t_get_comment_thread,
+     {"post_id": "string", "comment_id": "string", "limit": "int", "depth": "int"}, ["post_id", "comment_id"]),
+    ("analyze_account_health", "Account health: age, karma, ban-risk level, safe advice",
+     t_analyze_account_health, {"username": "string"}, ["username"]),
+    ("best_time_to_post", "Best posting hours for a community (from top posts)", t_best_time_to_post,
+     {"subreddit": "string"}, ["subreddit"]),
+    ("report", "Report a post/comment (user must confirm)", t_report,
+     {"thing_id": "string", "reason": "string", "user_confirmed": "bool"}, ["thing_id", "reason", "user_confirmed"]),
+    ("block_user", "Block or unblock a user (user must confirm)", t_block_user,
+     {"username": "string", "block": "bool", "user_confirmed": "bool"}, ["username", "user_confirmed"]),
+    ("set_post_flair", "Set flair on your post (user must confirm)", t_set_post_flair,
+     {"subreddit": "string", "thing_id": "string", "flair_id": "string", "flair_text": "string?",
+      "user_confirmed": "bool"}, ["subreddit", "thing_id", "flair_id", "user_confirmed"]),
+    ("crosspost", "Crosspost to another community (rules check + user confirm first)", t_crosspost,
+     {"subreddit": "string", "thing_id": "string", "title": "string", "user_confirmed": "bool"},
+     ["subreddit", "thing_id", "title", "user_confirmed"]),
+    ("get_modqueue", "Moderation queue of your community (mod only)", t_get_modqueue,
+     {"subreddit": "string", "limit": "int"}, ["subreddit"]),
+    ("mod_action", "Mod action: approve/remove/spam/lock/unlock/sticky/nsfw/spoiler (user must confirm)",
+     t_mod_action, {"thing_id": "string", "action": "string", "user_confirmed": "bool"},
+     ["thing_id", "action", "user_confirmed"]),
+    ("get_live_thread", "Live thread info", t_get_live_thread, {"thread_id": "string"}, ["thread_id"]),
     ("mark_inbox_read", "Mark all inbox messages read", t_mark_inbox_read, {}, []),
 ]
 TOOL_MAP = {name: fn for name, _, fn, _, _ in TOOLS}

@@ -1,83 +1,58 @@
-# RedditGuard MCP 🛡️
+<div align="center">
+
+<img src="assets/banner.svg" alt="RedditGuard MCP" width="100%"/>
+
+# RedditGuard MCP
 
 **The safe Reddit MCP server for AI agents.**
-Research Reddit. Check the rules. Preview every post. Post only after the user says yes.
+Research Reddit · Check the rules · Preview every post · Post only after the user says yes
 
-One Python file. Zero dependencies. Works with OpenCode, Claude Code, Cursor, and any MCP client.
+[![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org)
+[![MCP](https://img.shields.io/badge/MCP-Model_Context_Protocol-FF4500?style=for-the-badge)](https://modelcontextprotocol.io)
+[![Tools](https://img.shields.io/badge/Tools-47-ffb347?style=for-the-badge)](#-47-tools)
+[![Dependencies](https://img.shields.io/badge/Dependencies-Zero-2ea44f?style=for-the-badge)](#-quick-start)
+[![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/XKaiiddo/redditguard-mcp?style=for-the-badge&color=FF4500)](https://github.com/XKaiiddo/redditguard-mcp/stargazers)
+
+[Quick Start](#-quick-start) · [47 Tools](#-47-tools) · [Safe Posting Flow](#-safe-posting-flow) · [What to tell your AI](docs/USAGE.md) · [Safety](#-built-in-safety)
+
+</div>
 
 ---
 
 ## Why RedditGuard?
 
-Most Reddit tools just post. RedditGuard protects your account first:
+Most Reddit tools just post. **RedditGuard protects your account first** — because one spammy post on a young account can mean a permanent ban.
 
-- ✅ **Rules check** — reads the live rules of the community before you post
-- ✅ **Safety check** — selling words, links, emoji titles, AI-style text, low karma, young account
-- ✅ **Easy English check** — short sentences, simple words, English only
-- ✅ **Confirm gate** — the agent shows a preview to the user. No confirm = no post. Ever.
-- ✅ **Rate guard** — slow, human-speed actions. No spam-filter triggers.
-- 🚫 **No karma farming** — no auto-vote, no auto-comment spam. That is vote manipulation and gets accounts banned. RedditGuard will not do it.
-
-## 28 Tools
-
-### 🔍 Research (read-only)
-| Tool | What it does |
+| Protection | How it works |
 |---|---|
-| `research_topic` | Top posts + communities + where people talk about a topic |
-| `research_subreddit` | Info + rules + top posts + flairs of a community, in one call |
-| `search_posts` | Search posts, in all of Reddit or one community |
-| `search_subreddits` | Find communities |
-| `search_users` | Find users |
-| `get_subreddit_info` | Members, description, settings |
-| `get_subreddit_rules` | The official rules — check before posting |
-| `get_posts` | Hot / new / top / rising posts |
-| `get_post` | One post with its comments |
-| `get_user_profile` | Karma and account age |
-| `get_user_posts` / `get_user_comments` | A user's history |
-| `get_wiki_page` | Community wiki |
-| `get_post_flairs` | Post flairs of a community |
+| 📜 **Rules check** | Reads the live rules of the community before every post |
+| 🛡️ **Safety check** | Selling words, links, emoji titles, AI-style text, low karma, young account → risk score |
+| 🇬🇧 **Easy English check** | Short sentences, simple words, English only |
+| ✅ **Confirm gate** | Agent shows a preview to the user. No confirm code = no post. Enforced in code |
+| 🚨 **High-risk block** | High risk posts are blocked even with a confirm code |
+| ⏱️ **Rate guard** | 30s gap between writes, daily write cap — no spam-filter triggers |
+| 🚫 **No karma farming** | No auto-vote, no auto-comment spam. That is vote manipulation and gets accounts banned |
 
-### 🛡️ Safety
-| Tool | What it does |
-|---|---|
-| `check_post_safety` | Risk score (Low / Medium / High) with clear reasons |
-| `preview_post` | **Step 1 of posting.** Safety + rules + preview + confirm code |
+## 🚀 Quick Start
 
-### ✍️ Write (user must confirm first)
-| Tool | What it does |
-|---|---|
-| `create_post` | Post — only with `user_confirmed` + preview `confirm_code` |
-| `create_comment` | Comment or reply — only after user confirms |
-| `edit_post` / `delete_thing` | Edit or delete your post/comment |
-| `vote` | Vote — only when the user asks for that exact post |
-| `save` / `subscribe` | Save posts, join communities |
-| `send_message` | Private message |
-| `my_profile` / `my_subscriptions` / `get_inbox` / `mark_inbox_read` | Your account |
+**1. Create a Reddit app** (2 minutes)
+Go to [reddit.com/prefs/apps](https://www.reddit.com/prefs/apps) → **create another app** →
+name `redditguard-mcp`, type **script**, redirect URI `http://localhost`.
+Copy the **client ID** and **secret**.
 
-## How posting works (safe flow)
-
-```
-1. Agent calls preview_post
-2. RedditGuard checks: community rules + safety + easy English
-3. Agent shows the preview to YOU
-4. You say "yes, post it"
-5. Agent calls create_post with your confirm code
-6. Post goes live
+**2. Get the server**
+```bash
+git clone https://github.com/XKaiiddo/redditguard-mcp.git
+# or install as a package:
+pip install git+https://github.com/XKaiiddo/redditguard-mcp.git
 ```
 
-If the risk is **High**, posting is blocked — even with a confirm code. Fix the post first.
+**3. Add it to your MCP client**
 
-## Setup (2 minutes)
+<details open>
+<summary><b>OpenCode</b> (<code>opencode.json</code>)</summary>
 
-1. Go to https://www.reddit.com/prefs/apps → **create another app**
-2. Name: `redditguard-mcp` · Type: **script** · Redirect URI: `http://localhost`
-3. Copy your **client ID** and **secret**
-4. Add the server to your MCP client (examples below)
-5. Put credentials in **environment variables only** — never in code, never in chat
-
-> Reddit blocks API reads without credentials (HTTP 403), so even read tools need the app keys.
-
-### OpenCode (`opencode.json`)
 ```json
 {
   "mcp": {
@@ -97,8 +72,11 @@ If the risk is **High**, posting is blocked — even with a confirm code. Fix th
   }
 }
 ```
+</details>
 
-### Claude Code / Cursor / generic MCP
+<details>
+<summary><b>Claude Code / Cursor / generic MCP</b></summary>
+
 ```json
 {
   "mcpServers": {
@@ -115,16 +93,127 @@ If the risk is **High**, posting is blocked — even with a confirm code. Fix th
   }
 }
 ```
+</details>
 
-Optional: `REDDIT_DAILY_WRITE_CAP` (default 20) — max write actions per day.
+> 🔐 Credentials go in **environment variables only** — never in code, never in chat.
+> Reddit blocks API reads without credentials (HTTP 403), so even read tools need the app keys.
+> Optional: `REDDIT_DAILY_WRITE_CAP` (default `20`).
 
-## Good account habits
+## 🗣️ What to tell your AI
 
-- New account? **Comments only** for the first weeks. Build real karma by helping people.
-- Never post the same text in many communities.
-- Your own product? Say it clearly: *"Disclosure: founder here."*
-- One good post a month beats ten spam posts.
+You never call tools by hand. Talk in simple words — full prompt list in **[docs/USAGE.md](docs/USAGE.md)**:
 
-## License
+> *"Research Reddit for 'captcha solver'. Top posts this month, which communities, what problems do people have?"*
 
-MIT — free to use. Built by [XKaiiddo](https://github.com/XKaiiddo) 🇮🇳
+> *"Research r/SideProject fully — rules, top posts, is my project post allowed?"*
+
+> *"Write a post for r/SideProject in easy English. Show me the preview first. Do not post until I say yes."*
+
+> *"Find new posts where people ask for feedback. Draft helpful comments. I approve each one before posting."*
+
+## 🛡️ Safe Posting Flow
+
+```
+┌─────────────┐   ┌──────────────────┐   ┌─────────────────┐   ┌──────────────┐
+│ 1. Agent    │ → │ 2. RedditGuard   │ → │ 3. YOU see the  │ → │ 4. You say   │
+│ preview_post│   │ rules + safety + │   │ preview + risk  │   │ "yes, post"  │
+│             │   │ easy-English     │   │ score           │   │              │
+└─────────────┘   └──────────────────┘   └─────────────────┘   └──────┬───────┘
+                                                                      ↓
+                                                        create_post + confirm code
+                                                                      ↓
+                                                                 ✅ Post live
+```
+
+## 🧰 47 Tools
+
+<details open>
+<summary><b>🔍 Research & Read (25)</b></summary>
+
+| Tool | What it does |
+|---|---|
+| `research_topic` | Top posts + communities + where discussion happens, for any topic |
+| `research_subreddit` | Info + rules + top posts + flairs of a community, one call |
+| `search_posts` / `search_comments` | Search across Reddit or inside one community |
+| `search_subreddits` / `search_users` | Find communities and users |
+| `get_subreddit_info` / `get_subreddit_rules` | Community info and official rules |
+| `get_posts` / `get_trending` | Hot / new / top / rising, and r/popular trending |
+| `get_post` / `get_comment_thread` | Post with comments, single thread with replies |
+| `get_user_profile` / `get_user_posts` / `get_user_comments` | User history |
+| `get_user_trophies` | User awards |
+| `get_wiki_page` / `get_post_flairs` / `get_moderators` | Wiki, flairs, mod list |
+| `get_duplicates` | Check if a link was already posted |
+| `analyze_account_health` | Age, karma, ban-risk level, safe advice |
+| `best_time_to_post` | Best posting hours from top posts |
+| `get_live_thread` | Live thread info |
+| `my_profile` / `my_subscriptions` / `get_inbox` | Your account |
+| `get_karma_breakdown` / `get_saved` / `get_my_posts` / `get_my_comments` | Your karma and content |
+</details>
+
+<details open>
+<summary><b>🛡️ Safety (2)</b></summary>
+
+| Tool | What it does |
+|---|---|
+| `check_post_safety` | Risk score Low / Medium / High with clear reasons |
+| `preview_post` | **Step 1 of posting** — safety + live rules + preview + confirm code |
+</details>
+
+<details>
+<summary><b>✍️ Write — user confirms first (20)</b></summary>
+
+| Tool | What it does |
+|---|---|
+| `create_post` | Post — only with user confirm + preview code |
+| `create_comment` | Comment / reply — only after user confirms |
+| `edit_post` / `delete_thing` | Edit or delete your content |
+| `crosspost` | Crosspost — rules check + confirm first |
+| `vote` | Vote — only on explicit user instruction per post |
+| `save` / `subscribe` | Save content, join communities |
+| `send_message` / `mark_inbox_read` | Private messages |
+| `report` / `block_user` | Report content, block users |
+| `set_post_flair` | Set flair on your post |
+| `get_modqueue` / `mod_action` | Moderation: approve / remove / lock / sticky / nsfw / spoiler |
+</details>
+
+## 📁 Project Structure
+
+```
+redditguard-mcp/
+├── server.py                  # run directly — zero dependencies
+├── src/redditguard_mcp/       # installable package (pip / uvx)
+├── assets/banner.svg          # banner
+├── docs/USAGE.md              # what to tell your AI (copy-paste prompts)
+├── examples/                  # MCP client configs
+├── tests/test_server.py       # protocol + safety-gate tests
+└── pyproject.toml
+```
+
+## 🧪 Tests
+
+```bash
+python3 -m pytest tests/ -q
+```
+
+Covers: MCP handshake, tool registry, confirm gate, safety scoring, vote protection.
+
+## 🌱 Good Account Habits
+
+- New account → **comments only** for the first weeks. Build real karma by helping people.
+- Your own product → say it clearly: *"Disclosure: founder here."*
+- Same community → max **one post per month** about the same project.
+- No links in early posts. Name the project, let people ask.
+
+## 🤝 Contributing
+
+Issues and PRs welcome. Keep it zero-dependency and keep the safety gates strict.
+
+## 📄 License
+
+[MIT](LICENSE) — free to use. Built by [XKaiiddo](https://github.com/XKaiiddo) 🇮🇳
+
+<div align="center">
+
+**⭐ Star this repo if RedditGuard saved your account from a ban.**
+
+</div>

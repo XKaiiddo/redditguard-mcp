@@ -1,0 +1,17 @@
+{
+  "mcp": {
+    "servers": {
+      "reddit": {
+        "type": "local",
+        "command": ["python3", "/path/to/redditguard-mcp/server.py"],
+        "environment": {
+          "REDDIT_CLIENT_ID": "your-client-id",
+          "REDDIT_CLIENT_SECRET": "your-secret",
+          "REDDIT_USERNAME": "your-username",
+          "REDDIT_PASSWORD": "your-password"
+        },
+        "enabled": true
+      }
+    }
+  }
+}
