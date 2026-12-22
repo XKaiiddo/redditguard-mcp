@@ -1,5 +1,12 @@
 # Changelog
 
+## v4.0.0 — 2026-12-22
+- 108 tools: feeds, multireddits, inbox views, mod tools, wiki, flair, friends/blocked,
+  preferences, collections, live threads, hide/lock/nsfw/spoiler controls
+- Agent-first: MCP server instructions, 4 built-in prompts, agent-rules resource
+- New-account warning system in preview_post
+- find_karma_opportunities: legal karma growth with ready comment-draft guides
+
 ## v3.0.0 — 2026-12-22
 - 47 tools (was 28): comment search, trending, moderators, trophies, karma breakdown,
   saved/my content, duplicates, comment threads, account-health analysis,

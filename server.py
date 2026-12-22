@@ -19,7 +19,7 @@ import time
 import urllib.parse
 import urllib.request
 
-VERSION = "3.0.0"
+VERSION = "4.0.0"
 UA = os.environ.get("REDDIT_USER_AGENT") or "redditguard-mcp/1.0 by XKaiiddo"
 _token = {"value": None, "expires": 0}
 
@@ -383,7 +383,8 @@ def t_preview_post(a):
     code = _confirm_code(a["subreddit"], a["title"], a.get("text", ""))
     _pending[code] = {"subreddit": a["subreddit"], "title": a["title"], "text": a.get("text", ""),
                       "risk": safety["risk"], "ts": time.time()}
-    return {"preview": {"subreddit": "r/" + a["subreddit"], "title": a["title"],
+    return {"account_warnings": _account_warnings(a.get("username")),
+            "preview": {"subreddit": "r/" + a["subreddit"], "title": a["title"],
                         "text": a.get("text", "")},
             "safety": safety, "community_rules": rules,
             "confirm_code": code,
@@ -589,6 +590,84 @@ def t_best_time_to_post(a):
             "note": "Based on score-weighted top posts of the last month. Times are UTC."}
 
 
+# ---------------- v4: warnings, karma helper, 100+ tools ----------------
+
+def _account_warnings(username=None):
+    warnings = []
+    try:
+        health = t_analyze_account_health({"username": username or _creds()[2]})
+    except Exception:
+        return warnings
+    if health["health"] == "Fragile":
+        warnings.append(
+            f"⚠️ NEW/LOW-KARMA ACCOUNT WARNING: @{health['username']} is {health['account_age_days']} days old "
+            f"with {health['total_karma']} karma. Posting promo/links now can trigger Reddit spam filters "
+            "and a PERMANENT BAN. Safe plan: helpful comments only for some weeks, no links, no product posts.")
+    elif health["health"] == "Growing":
+        warnings.append(
+            f"⚠️ GROWING ACCOUNT: {health['total_karma']} karma. One value post per community per month max, "
+            "always rules-check + preview first.")
+    return warnings
+
+
+def t_find_karma_opportunities(a):
+    """LEGAL karma growth: find posts in the user's interest categories where a
+    genuinely helpful comment fits. Returns posts + a ready comment DRAFT guide.
+    The agent shows drafts to the user; posting needs user confirm per comment.
+    No auto-commenting, no copy-paste spam — every comment must be real help."""
+    categories = a.get("categories") or ["SideProject", "SaaS", "startups", "Entrepreneur"]
+    limit = int(a.get("limit", 5))
+    opportunities = []
+    for sub in categories:
+        try:
+            posts = t_get_posts({"subreddit": sub, "sort": "new", "limit": 25})
+        except Exception:
+            continue
+        for post in posts:
+            title = (post.get("title") or "").lower()
+            if any(k in title for k in ("feedback", "help", "how do", "advice", "struggling",
+                                        "roast", "review", "question", "stuck")):
+                opportunities.append({
+                    "subreddit": sub, "post_id": post.get("id"), "title": post.get("title"),
+                    "permalink": "https://reddit.com" + (post.get("permalink") or ""),
+                    "comments_now": post.get("num_comments"), "score": post.get("score"),
+                    "comment_draft_guide": "Write 3-5 short easy-English lines: 1) one specific thing "
+                    "you noticed in their post, 2) one useful tip from real experience, "
+                    "3) one kind closing question. No links. No product mention. No copy-paste."})
+            if len(opportunities) >= limit:
+                break
+        if len(opportunities) >= limit:
+            break
+    return {"warnings": _account_warnings(a.get("username")),
+            "opportunities": opportunities,
+            "rules": ["Show each draft to the user first", "Post only approved drafts",
+                      "Max 5-10 helpful comments per day, spaced out",
+                      "Never repeat the same comment", "Help first, karma follows"]}
+
+
+def _simple(path_template, kind="listing", write=False, confirm=False):
+    def fn(a):
+        if write:
+            _need_write()
+            if confirm and not a.get("user_confirmed"):
+                raise RuntimeError("User confirmation required (user_confirmed=true). "
+                                   "Show the action to the user first.")
+            _rate_guard("write")
+        path = path_template
+        for k, v in a.items():
+            path = path.replace("{" + k + "}", str(v))
+        if write:
+            data = {k: v for k, v in a.items()
+                    if k not in ("user_confirmed",) and "{" + k + "}" not in path_template}
+            return api(path, data=data)
+        params = {k: v for k, v in a.items() if "{" + k + "}" not in path_template}
+        resp = api(path, params or None)
+        if kind == "listing":
+            return _listing(resp, int(a.get("limit", 25)))
+        return resp
+    return fn
+
+
 TOOLS = [
     ("search_posts", "Search posts (optionally inside one subreddit)", t_search_posts,
      {"query": "string", "subreddit": "string?", "sort": "relevance|hot|top|new|comments",
@@ -687,6 +766,96 @@ TOOLS = [
 ]
 TOOL_MAP = {name: fn for name, _, fn, _, _ in TOOLS}
 
+BULK_TOOLS = [
+    # feeds & discovery
+    ("get_all_posts", "r/all feed (hot/new/top)", "/r/all/{sort}"),
+    ("get_popular_posts", "r/popular feed", "/r/popular/{sort}"),
+    ("get_random_post", "A random post", "/r/random/hot"),
+    ("get_controversial", "Controversial posts of a community", "/r/{subreddit}/controversial"),
+    ("get_rising", "Rising posts of a community", "/r/{subreddit}/rising"),
+    ("get_gilded", "Gilded/awarded posts", "/r/{subreddit}/gilded"),
+    ("get_community_widgets", "Community sidebar widgets", "/r/{subreddit}/api/widgets"),
+    ("get_community_emojis", "Community custom emojis", "/r/{subreddit}/api/emojis/all"),
+    ("get_wiki_revisions", "Wiki revision history", "/r/{subreddit}/wiki/revisions"),
+    ("get_wiki_pages", "All wiki pages of a community", "/r/{subreddit}/wiki/pages"),
+    ("get_user_overview", "User overview (posts + comments mixed)", "/user/{username}/overview"),
+    ("get_user_upvoted", "Posts a user upvoted (own account)", "/user/{username}/upvoted"),
+    ("get_user_downvoted", "Posts a user downvoted (own account)", "/user/{username}/downvoted"),
+    ("get_user_hidden", "Hidden posts (own account)", "/user/{username}/hidden"),
+    ("get_user_gilded", "Gilded content of a user", "/user/{username}/gilded"),
+    ("get_my_multireddits", "Your multireddits (custom feeds)", "/api/multi/mine"),
+    ("get_multireddit", "One multireddit info", "/api/multi/user/{username}/m/{name}"),
+    ("get_multireddit_posts", "Posts from a multireddit feed", "/user/{username}/m/{name}/{sort}"),
+    ("get_friends", "Your friends list", "/prefs/friends"),
+    ("get_blocked", "Your blocked users", "/prefs/blocked"),
+    ("get_preferences", "Your account preferences", "/api/v1/me/prefs"),
+    ("get_unread", "Unread inbox items", "/message/unread"),
+    ("get_sent_messages", "Sent private messages", "/message/sent"),
+    ("get_mentions", "Username mentions", "/message/mentions"),
+    ("get_comment_replies_inbox", "Replies to your comments", "/message/comments"),
+    ("get_post_replies_inbox", "Replies to your posts", "/message/selfreply"),
+    ("get_modmail", "Modmail conversations (mod only)", "/r/{subreddit}/about/message/inbox"),
+    ("get_mod_log", "Moderation log (mod only)", "/r/{subreddit}/about/log"),
+    ("get_banned_users", "Banned users (mod only)", "/r/{subreddit}/about/banned"),
+    ("get_muted_users", "Muted users (mod only)", "/r/{subreddit}/about/muted"),
+    ("get_contributors", "Approved contributors (mod only)", "/r/{subreddit}/about/contributors"),
+    ("get_wiki_contributors", "Wiki contributors (mod only)", "/r/{subreddit}/about/wikicontributors"),
+    ("get_flair_list", "User flair list (mod only)", "/r/{subreddit}/api/flairlist"),
+    ("get_flair_templates", "Flair templates", "/r/{subreddit}/api/user_flair_v2"),
+    ("get_scheduled_posts", "Scheduled posts (mod only)", "/r/{subreddit}/about/scheduledposts"),
+    ("get_collections", "Post collections of a community", "/api/v1/collections/subreddit_collections"),
+    ("get_live_updates", "Live thread updates", "/live/{thread_id}"),
+    ("search_communities_by_topic", "Communities by topic", "/api/subreddit_autocomplete_v2"),
+]
+for _name, _desc, _path in BULK_TOOLS:
+    _props = {}
+    _req = []
+    for _k in ("subreddit", "username", "name", "sort", "thread_id"):
+        if "{" + _k + "}" in _path:
+            _props[_k] = "string"; _req.append(_k)
+    _props["limit"] = "int"
+    TOOLS.append((_name, _desc, _simple(_path), _props, _req))
+
+BULK_WRITE = [
+    ("hide_post", "Hide a post", "/api/hide", ["thing_id"]),
+    ("unhide_post", "Unhide a post", "/api/unhide", ["thing_id"]),
+    ("mark_nsfw", "Mark your post NSFW", "/api/marknsfw", ["thing_id"]),
+    ("unmark_nsfw", "Remove NSFW mark", "/api/unmarknsfw", ["thing_id"]),
+    ("mark_spoiler", "Mark your post as spoiler", "/api/spoiler", ["thing_id"]),
+    ("unmark_spoiler", "Remove spoiler mark", "/api/unspoiler", ["thing_id"]),
+    ("lock_post", "Lock your post (no new comments)", "/api/lock", ["thing_id"]),
+    ("unlock_post", "Unlock your post", "/api/unlock", ["thing_id"]),
+    ("enable_replies", "Enable inbox replies for a post", "/api/sendreplies", ["thing_id"]),
+    ("follow_user", "Follow a user", "/api/friend", ["username"]),
+    ("unfollow_user", "Unfollow a user", "/api/unfriend", ["username"]),
+    ("create_multireddit", "Create a multireddit custom feed", "/api/multi/user/{username}/m/{name}", ["username", "name"]),
+    ("delete_multireddit", "Delete a multireddit", "/api/multi/user/{username}/m/{name}", ["username", "name"]),
+    ("ban_user", "Ban a user from your community (mod only)", "/r/{subreddit}/api/friend", ["subreddit", "username"]),
+    ("unban_user", "Unban a user (mod only)", "/r/{subreddit}/api/unfriend", ["subreddit", "username"]),
+    ("mute_user_mod", "Mute a user in modmail (mod only)", "/r/{subreddit}/api/friend", ["subreddit", "username"]),
+    ("approve_user", "Approve a contributor (mod only)", "/r/{subreddit}/api/friend", ["subreddit", "username"]),
+    ("set_user_flair", "Set user flair (mod only)", "/r/{subreddit}/api/flair", ["subreddit", "username"]),
+    ("edit_wiki_page", "Edit a wiki page (mod/wiki access)", "/r/{subreddit}/api/wiki/edit", ["subreddit", "page", "content"]),
+    ("update_preferences", "Update account preferences", "/api/v1/me/prefs", []),
+    ("mark_message_read", "Mark one message read", "/api/read_message", ["thing_id"]),
+    ("mark_message_unread", "Mark one message unread", "/api/unread_message", ["thing_id"]),
+]
+for _name, _desc, _path, _fields in BULK_WRITE:
+    _props = {f: "string" for f in _fields}
+    _props["user_confirmed"] = "bool"
+    TOOLS.append((_name, _desc + " (user must confirm)", _simple(_path, write=True, confirm=True),
+                  _props, _fields + ["user_confirmed"]))
+
+TOOLS.append(("find_karma_opportunities",
+              "LEGAL karma growth helper: find posts in the user's interest categories where a helpful "
+              "comment fits, with a ready comment-draft guide. Drafts only — user approves each comment. "
+              "Includes new-account ban warnings.",
+              t_find_karma_opportunities,
+              {"categories": "string", "limit": "int", "username": "string?"}, []))
+TOOL_MAP.clear()
+TOOL_MAP.update({name: fn for name, _, fn, _, _ in TOOLS})
+
+
 
 def tool_schemas():
     out = []
@@ -700,18 +869,79 @@ def tool_schemas():
     return out
 
 
+AGENT_INSTRUCTIONS = """You are using RedditGuard MCP. Follow these rules ALWAYS:
+1. POSTING: call preview_post first. Show the preview + safety risk + community rules to the user.
+   Post ONLY after the user clearly confirms, using the confirm_code. High risk = do not post, fix first.
+2. NEW ACCOUNT: if account_warnings say Fragile/new/low-karma, warn the user clearly:
+   promo posts or links can cause a permanent ban. Suggest helpful comments only.
+3. COMMENTS/KARMA: use find_karma_opportunities to find posts in the user's categories.
+   Draft helpful easy-English comments, show each draft, post only approved ones.
+   Never auto-comment, never copy-paste the same comment, max 5-10 per day spaced out.
+4. VOTES: only when the user asks for that exact post. Never vote to farm karma.
+5. LANGUAGE: easy English only in posts/comments — short sentences, simple words.
+6. RESEARCH: use research_topic / research_subreddit before writing anything.
+7. DISCLOSURE: own product = write 'Disclosure: founder here.' No selling language, no links in early posts.
+8. Explain every action to the user in simple words before and after doing it."""
+
+PROMPTS = [
+    ("safe_post", "Write and post safely: research, rules, preview, user confirm, post",
+     "Research r/{subreddit} rules and top posts. Draft my post in easy English about: {topic}. "
+     "Run preview_post, show me the preview with risk score and any account warnings. "
+     "Post only after I confirm."),
+    ("karma_growth", "Grow karma legally with helpful comments",
+     "Check my account health. Find karma opportunities in my categories: {categories}. "
+     "Draft helpful easy-English comments, show me each draft, post only the ones I approve."),
+    ("research", "Deep Reddit research on a topic",
+     "Research Reddit for: {topic}. Top posts, best communities, common problems, "
+     "and what kind of post would do well there."),
+    ("daily_check", "Daily Reddit check",
+     "Show my inbox, karma breakdown, account health, and trending posts in my communities. "
+     "Warn me if anything looks risky for my account."),
+]
+
+
+def _prompts_list():
+    return [{"name": n, "description": d,
+             "arguments": [{"name": a, "required": False}
+                           for a in ("subreddit", "topic", "categories") if "{" + a + "}" in t]}
+            for n, d, t in PROMPTS]
+
 def handle(msg):
     method = msg.get("method", "")
     mid = msg.get("id")
     if method == "initialize":
         return {"jsonrpc": "2.0", "id": mid, "result": {
             "protocolVersion": msg.get("params", {}).get("protocolVersion", "2024-11-05"),
-            "capabilities": {"tools": {}},
+            "capabilities": {"tools": {}, "prompts": {}, "resources": {}},
+            "instructions": AGENT_INSTRUCTIONS,
             "serverInfo": {"name": "redditguard-mcp", "version": VERSION}}}
     if method in ("notifications/initialized", "notifications/cancelled"):
         return None
     if method == "ping":
         return {"jsonrpc": "2.0", "id": mid, "result": {}}
+    if method == "prompts/list":
+        return {"jsonrpc": "2.0", "id": mid, "result": {"prompts": _prompts_list()}}
+    if method == "prompts/get":
+        params = msg.get("params", {})
+        args = params.get("arguments", {}) or {}
+        for n, d, t in PROMPTS:
+            if n == params.get("name"):
+                text = t
+                for k, v in args.items():
+                    text = text.replace("{" + k + "}", str(v))
+                return {"jsonrpc": "2.0", "id": mid, "result": {
+                    "description": d,
+                    "messages": [{"role": "user", "content": {"type": "text", "text": text}}]}}
+        return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": "Unknown prompt"}}
+    if method == "resources/list":
+        return {"jsonrpc": "2.0", "id": mid, "result": {"resources": [
+            {"uri": "redditguard://agent-rules", "name": "Agent safety rules",
+             "description": "Rules every agent must follow when using RedditGuard",
+             "mimeType": "text/plain"}]}}
+    if method == "resources/read":
+        return {"jsonrpc": "2.0", "id": mid, "result": {"contents": [
+            {"uri": "redditguard://agent-rules", "mimeType": "text/plain",
+             "text": AGENT_INSTRUCTIONS}]}}
     if method == "tools/list":
         return {"jsonrpc": "2.0", "id": mid, "result": {"tools": tool_schemas()}}
     if method == "tools/call":

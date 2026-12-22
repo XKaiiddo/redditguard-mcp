@@ -9,12 +9,12 @@ Research Reddit · Check the rules · Preview every post · Post only after the 
 
 [![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org)
 [![MCP](https://img.shields.io/badge/MCP-Model_Context_Protocol-FF4500?style=for-the-badge)](https://modelcontextprotocol.io)
-[![Tools](https://img.shields.io/badge/Tools-47-ffb347?style=for-the-badge)](#-47-tools)
+[![Tools](https://img.shields.io/badge/Tools-108-ffb347?style=for-the-badge)](#-47-tools)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero-2ea44f?style=for-the-badge)](#-quick-start)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/XKaiiddo/redditguard-mcp?style=for-the-badge&color=FF4500)](https://github.com/XKaiiddo/redditguard-mcp/stargazers)
 
-[Quick Start](#-quick-start) · [47 Tools](#-47-tools) · [Safe Posting Flow](#-safe-posting-flow) · [What to tell your AI](docs/USAGE.md) · [Safety](#-built-in-safety)
+[Quick Start](#-quick-start) · [108 Tools](#-47-tools) · [Safe Posting Flow](#-safe-posting-flow) · [What to tell your AI](docs/USAGE.md) · [Safety](#-built-in-safety)
 
 </div>
 
@@ -33,6 +33,9 @@ Most Reddit tools just post. **RedditGuard protects your account first** — bec
 | 🚨 **High-risk block** | High risk posts are blocked even with a confirm code |
 | ⏱️ **Rate guard** | 30s gap between writes, daily write cap — no spam-filter triggers |
 | 🚫 **No karma farming** | No auto-vote, no auto-comment spam. That is vote manipulation and gets accounts banned |
+| ⚠️ **New-account warnings** | Preview auto-checks account age/karma and warns before risky posts |
+| 🌱 **Karma helper** | `find_karma_opportunities` finds posts in your categories + ready comment-draft guide |
+| 🤖 **Agent instructions** | Built-in MCP `instructions`, 4 ready prompts, and a rules resource for any AI agent |
 
 ## 🚀 Quick Start
 
@@ -125,7 +128,7 @@ You never call tools by hand. Talk in simple words — full prompt list in **[do
                                                                  ✅ Post live
 ```
 
-## 🧰 47 Tools
+## 🧰 108 Tools
 
 <details open>
 <summary><b>🔍 Research & Read (25)</b></summary>
@@ -160,7 +163,7 @@ You never call tools by hand. Talk in simple words — full prompt list in **[do
 </details>
 
 <details>
-<summary><b>✍️ Write — user confirms first (20)</b></summary>
+<summary><b>✍️ Write — user confirms first (40+)</b></summary>
 
 | Tool | What it does |
 |---|---|
