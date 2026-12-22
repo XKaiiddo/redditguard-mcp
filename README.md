@@ -14,7 +14,7 @@ Research Reddit · Check the rules · Preview every post · Post only after the 
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/XKaiiddo/redditguard-mcp?style=for-the-badge&color=FF4500)](https://github.com/XKaiiddo/redditguard-mcp/stargazers)
 
-[Quick Start](#-quick-start) · [118 Tools](#-47-tools) · [Safe Posting Flow](#-safe-posting-flow) · [What to tell your AI](docs/USAGE.md) · [Safety](#-built-in-safety)
+[Quick Start](#-quick-start) · [118 Tools](#-47-tools) · [Safe Posting Flow](#-safe-posting-flow) · [What to tell your AI](docs/USAGE.md) · [Custom Agent](docs/CUSTOM-AGENT.md) · [Safety](#-built-in-safety)
 
 </div>
 
@@ -193,6 +193,8 @@ redditguard-mcp/
 ├── src/redditguard_mcp/       # installable package (pip / uvx)
 ├── assets/banner.svg          # banner
 ├── docs/USAGE.md              # what to tell your AI (copy-paste prompts)
+├── docs/CUSTOM-AGENT.md       # use in OpenCode / Claude Code / your own agent
+├── agents/                    # ready agent definitions + system prompt
 ├── examples/                  # MCP client configs
 ├── tests/test_server.py       # protocol + safety-gate tests
 └── pyproject.toml
