@@ -35,7 +35,7 @@
   <text x="72" y="314" font-family="Segoe UI, Arial, sans-serif" font-size="31" fill="#c7cee6">Post only after the user says yes.</text>
   <g font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">
     <rect x="72" y="338" width="168" height="38" rx="19" fill="#ff4500"/>
-    <text x="96" y="363" fill="#ffffff">108 TOOLS</text>
+    <text x="96" y="363" fill="#ffffff">118 TOOLS</text>
     <rect x="256" y="338" width="232" height="38" rx="19" fill="#232c52"/>
     <text x="282" y="363" fill="#dbe2ff">ZERO DEPENDENCIES</text>
     <rect x="504" y="338" width="208" height="38" rx="19" fill="#232c52"/>

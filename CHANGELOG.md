@@ -1,5 +1,10 @@
 # Changelog
 
+## v4.1.0 — 2026-12-22
+- Full account management (118 tools): account settings snapshot, display name, bio,
+  avatar, privacy, content/feed/notification preferences, language/region, social links.
+  Username change is impossible on Reddit (policy) — documented in-tool.
+
 ## v4.0.0 — 2026-12-22
 - 108 tools: feeds, multireddits, inbox views, mod tools, wiki, flair, friends/blocked,
   preferences, collections, live threads, hide/lock/nsfw/spoiler controls

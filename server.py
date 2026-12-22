@@ -19,7 +19,7 @@ import time
 import urllib.parse
 import urllib.request
 
-VERSION = "4.0.0"
+VERSION = "4.1.0"
 UA = os.environ.get("REDDIT_USER_AGENT") or "redditguard-mcp/1.0 by XKaiiddo"
 _token = {"value": None, "expires": 0}
 
@@ -668,6 +668,137 @@ def _simple(path_template, kind="listing", write=False, confirm=False):
     return fn
 
 
+# ---------------- v4.1: full account management ----------------
+# NOTE: Reddit usernames can NEVER be changed (Reddit policy, no API exists).
+# Display name, bio, avatar and all preferences below CAN be changed.
+
+def _patch_prefs(fields):
+    _need_write()
+    url = "https://oauth.reddit.com/api/v1/me/prefs"
+    req = urllib.request.Request(
+        url, data=json.dumps(fields).encode(), method="PATCH",
+        headers={"Authorization": "Bearer " + _get_token(), "User-Agent": UA,
+                 "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            raw = r.read().decode()
+            return json.loads(raw) if raw.strip() else {"ok": True}
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Reddit API HTTP {e.code} updating preferences: {e.read().decode()[:400]}")
+
+
+def _confirm(a, what):
+    if not a.get("user_confirmed"):
+        raise RuntimeError(f"Show the change to the user first; only apply after they confirm "
+                           f"(user_confirmed=true): {what}")
+
+
+def t_get_account_settings(a):
+    """Full account settings snapshot: profile + all preferences."""
+    _need_write()
+    me = api("/api/v1/me")
+    prefs = api("/api/v1/me/prefs")
+    sub = (me.get("subreddit") or {})
+    return {"username": me.get("name"),
+            "username_note": "Usernames can never be changed on Reddit. Display name can.",
+            "display_name": sub.get("title"), "bio": sub.get("public_description"),
+            "avatar_url": me.get("icon_img"), "snoovatar_url": me.get("snoovatar_img"),
+            "email_verified": me.get("has_verified_email"),
+            "karma": me.get("total_karma"), "preferences": prefs}
+
+
+def t_update_display_name(a):
+    _confirm(a, f"display name -> {a['display_name']}")
+    _rate_guard("settings")
+    return _patch_prefs({"display_name": a["display_name"]})
+
+
+def t_update_bio(a):
+    _confirm(a, "profile bio/about text")
+    _rate_guard("settings")
+    return _patch_prefs({"public_description": a["bio"][:200]})
+
+
+def t_update_avatar(a):
+    """Set profile avatar from an image URL (Reddit profile image endpoint)."""
+    _confirm(a, "profile avatar image")
+    _rate_guard("settings")
+    resp = api("/api/v1/me/profile_image", data={"image_url": a["image_url"]})
+    return {"ok": True, "result": resp,
+            "note": "If Reddit rejects the URL, upload via reddit.com/settings/profile instead."}
+
+
+def t_set_privacy(a):
+    _confirm(a, "privacy settings")
+    _rate_guard("settings")
+    fields = {}
+    if "hide_from_search" in a:
+        fields["hide_from_search"] = bool(a["hide_from_search"])
+    if "show_active_communities" in a:
+        fields["show_active_communities"] = bool(a["show_active_communities"])
+    if "show_location_based_recommendations" in a:
+        fields["show_location_based_recommendations"] = bool(a["show_location_based_recommendations"])
+    if "public_votes" in a:
+        fields["public_votes"] = bool(a["public_votes"])
+    return _patch_prefs(fields)
+
+
+def t_set_content_prefs(a):
+    _confirm(a, "content preferences")
+    _rate_guard("settings")
+    fields = {}
+    for k in ("over_18", "label_nsfw", "video_autoplay", "show_stylesheets",
+              "show_trending", "show_presence", "default_comment_sort",
+              "monitor_mentions", "threaded_messages", "collapse_read_messages"):
+        if k in a:
+            fields[k] = a[k]
+    return _patch_prefs(fields)
+
+
+def t_set_notification_prefs(a):
+    _confirm(a, "notification/email preferences")
+    _rate_guard("settings")
+    fields = {}
+    for k in ("email_messages", "email_chat_request", "email_post_reply",
+              "email_comment_reply", "email_upvote_post", "email_upvote_comment",
+              "email_username_mention", "email_new_user_welcome",
+              "email_digests", "email_unsubscribe_all"):
+        if k in a:
+            fields[k] = bool(a[k])
+    return _patch_prefs(fields)
+
+
+def t_set_feed_prefs(a):
+    _confirm(a, "feed preferences")
+    _rate_guard("settings")
+    fields = {}
+    for k in ("show_link_flair", "show_user_flair", "show_avatars",
+              "show_twitter", "hide_ads", "organic", "min_link_score",
+              "min_comment_score", "num_comments", "numsites"):
+        if k in a:
+            fields[k] = a[k]
+    return _patch_prefs(fields)
+
+
+def t_set_language_region(a):
+    _confirm(a, "language/region settings")
+    _rate_guard("settings")
+    fields = {}
+    if "lang" in a:
+        fields["lang"] = a["lang"]
+    if "country_code" in a:
+        fields["country_code"] = a["country_code"]
+    return _patch_prefs(fields)
+
+
+def t_manage_social_links(a):
+    _confirm(a, "profile social links")
+    _rate_guard("settings")
+    if a.get("action") == "add":
+        return api("/api/v1/me/social_links", data={"type": a["type"], "url": a["url"]})
+    return api("/api/v1/me/social_links", params={"type": a["type"]}, method="DELETE")
+
+
 TOOLS = [
     ("search_posts", "Search posts (optionally inside one subreddit)", t_search_posts,
      {"query": "string", "subreddit": "string?", "sort": "relevance|hot|top|new|comments",
@@ -846,6 +977,8 @@ for _name, _desc, _path, _fields in BULK_WRITE:
     TOOLS.append((_name, _desc + " (user must confirm)", _simple(_path, write=True, confirm=True),
                   _props, _fields + ["user_confirmed"]))
 
+
+
 TOOLS.append(("find_karma_opportunities",
               "LEGAL karma growth helper: find posts in the user's interest categories where a helpful "
               "comment fits, with a ready comment-draft guide. Drafts only — user approves each comment. "
@@ -854,6 +987,44 @@ TOOLS.append(("find_karma_opportunities",
               {"categories": "string", "limit": "int", "username": "string?"}, []))
 TOOL_MAP.clear()
 TOOL_MAP.update({name: fn for name, _, fn, _, _ in TOOLS})
+
+ACCOUNT_TOOLS = [
+    ("get_account_settings", "FULL account settings: display name, bio, avatar, email status, all preferences",
+     t_get_account_settings, {}, []),
+    ("update_display_name", "Change profile display name (username itself can NEVER change on Reddit)",
+     t_update_display_name, {"display_name": "string", "user_confirmed": "bool"},
+     ["display_name", "user_confirmed"]),
+    ("update_bio", "Change profile bio/about text (max 200 chars)", t_update_bio,
+     {"bio": "string", "user_confirmed": "bool"}, ["bio", "user_confirmed"]),
+    ("update_avatar", "Change profile avatar image from URL", t_update_avatar,
+     {"image_url": "string", "user_confirmed": "bool"}, ["image_url", "user_confirmed"]),
+    ("set_privacy", "Privacy: hide_from_search, show_active_communities, public_votes, location recommendations",
+     t_set_privacy, {"hide_from_search": "bool", "show_active_communities": "bool",
+                     "public_votes": "bool", "show_location_based_recommendations": "bool",
+                     "user_confirmed": "bool"}, ["user_confirmed"]),
+    ("set_content_prefs", "Content: over_18, label_nsfw, video_autoplay, default_comment_sort, monitor_mentions...",
+     t_set_content_prefs, {"over_18": "bool", "label_nsfw": "bool", "video_autoplay": "bool",
+                           "default_comment_sort": "string", "monitor_mentions": "bool",
+                           "user_confirmed": "bool"}, ["user_confirmed"]),
+    ("set_notification_prefs", "Email/notification prefs: messages, replies, mentions, digests, unsubscribe all",
+     t_set_notification_prefs, {"email_messages": "bool", "email_post_reply": "bool",
+                                "email_comment_reply": "bool", "email_username_mention": "bool",
+                                "email_digests": "bool", "email_unsubscribe_all": "bool",
+                                "user_confirmed": "bool"}, ["user_confirmed"]),
+    ("set_feed_prefs", "Feed: show flairs/avatars, hide_ads, min scores, comments per page",
+     t_set_feed_prefs, {"show_link_flair": "bool", "show_user_flair": "bool", "show_avatars": "bool",
+                        "hide_ads": "bool", "min_link_score": "int", "min_comment_score": "int",
+                        "user_confirmed": "bool"}, ["user_confirmed"]),
+    ("set_language_region", "Language and country/region settings", t_set_language_region,
+     {"lang": "string", "country_code": "string", "user_confirmed": "bool"}, ["user_confirmed"]),
+    ("manage_social_links", "Add/remove profile social links (twitter, instagram, youtube...)",
+     t_manage_social_links, {"action": "add|remove", "type": "string", "url": "string?",
+                             "user_confirmed": "bool"}, ["action", "type", "user_confirmed"]),
+]
+TOOLS.extend(ACCOUNT_TOOLS)
+TOOL_MAP.clear()
+TOOL_MAP.update({name: fn for name, _, fn, _, _ in TOOLS})
+
 
 
 

@@ -9,12 +9,12 @@ Research Reddit · Check the rules · Preview every post · Post only after the 
 
 [![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org)
 [![MCP](https://img.shields.io/badge/MCP-Model_Context_Protocol-FF4500?style=for-the-badge)](https://modelcontextprotocol.io)
-[![Tools](https://img.shields.io/badge/Tools-108-ffb347?style=for-the-badge)](#-47-tools)
+[![Tools](https://img.shields.io/badge/Tools-118-ffb347?style=for-the-badge)](#-47-tools)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero-2ea44f?style=for-the-badge)](#-quick-start)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/XKaiiddo/redditguard-mcp?style=for-the-badge&color=FF4500)](https://github.com/XKaiiddo/redditguard-mcp/stargazers)
 
-[Quick Start](#-quick-start) · [108 Tools](#-47-tools) · [Safe Posting Flow](#-safe-posting-flow) · [What to tell your AI](docs/USAGE.md) · [Safety](#-built-in-safety)
+[Quick Start](#-quick-start) · [118 Tools](#-47-tools) · [Safe Posting Flow](#-safe-posting-flow) · [What to tell your AI](docs/USAGE.md) · [Safety](#-built-in-safety)
 
 </div>
 
@@ -128,7 +128,7 @@ You never call tools by hand. Talk in simple words — full prompt list in **[do
                                                                  ✅ Post live
 ```
 
-## 🧰 108 Tools
+## 🧰 118 Tools
 
 <details open>
 <summary><b>🔍 Research & Read (25)</b></summary>
@@ -177,6 +177,12 @@ You never call tools by hand. Talk in simple words — full prompt list in **[do
 | `report` / `block_user` | Report content, block users |
 | `set_post_flair` | Set flair on your post |
 | `get_modqueue` / `mod_action` | Moderation: approve / remove / lock / sticky / nsfw / spoiler |
+| `get_account_settings` | Full account snapshot: display name, bio, avatar, all preferences |
+| `update_display_name` / `update_bio` / `update_avatar` | Profile identity (username itself can never change — Reddit policy) |
+| `set_privacy` | Hide from search, active communities, public votes |
+| `set_content_prefs` / `set_feed_prefs` | NSFW labels, autoplay, sort, flairs, ad/feed options |
+| `set_notification_prefs` | Email/notification toggles |
+| `set_language_region` / `manage_social_links` | Language, region, profile social links |
 </details>
 
 ## 📁 Project Structure
